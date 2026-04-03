@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LocalBite - Login Test</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Outfit', sans-serif; background: #f8fafc; min-height: 100vh; }
+  .app { max-width: 440px; margin: 0 auto; min-height: 100vh; background: white; position: relative; box-shadow: 0 0 40px rgba(0,0,0,0.1); }
+  input { box-sizing: border-box; }
+  button { font-family: 'Outfit', sans-serif; cursor: pointer; }
+  #view { min-height: 100vh; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="view">Loading...</div>
+</div>
+
+<script>
+// ===== AUTH =====
+const AUTH = {
+  ADMIN: { id: 'admin', password: 'admin123' },
+  PARTNERS: [
+    { id: 'DP001', name: 'Srinivasan',  password: 'pass123', phone: '9876543210', location: 'Krishnankoil',   status: 'Available',   earnings: 1250, orders: 15 },
+    { id: 'DP002', name: 'Ravi Kumar',  password: 'pass123', phone: '8765432109', location: 'Rajapalayam',   status: 'On Delivery', earnings: 840,  orders: 9  },
+    { id: 'DP003', name: 'Balaji S',    password: 'pass123', phone: '7654321098', location: 'Srivilliputhur',status: 'Available',   earnings: 0,    orders: 0  }
+  ],
+  session: null,
+
+  init() {
+    this.session = JSON.parse(localStorage.getItem('lb_sess') || 'null');
+    // Ensure partners in localStorage include all 3
+    let stored = JSON.parse(localStorage.getItem('lb_partners') || '[]');
+    for (const def of this.PARTNERS) {
+      if (!stored.find(p => p.id === def.id)) stored.push(def);
+    }
+    localStorage.setItem('lb_partners', JSON.stringify(stored));
+  },
+
+  getPartners() { return JSON.parse(localStorage.getItem('lb_partners') || '[]'); },
+  savePartners(list) { localStorage.setItem('lb_partners', JSON.stringify(list)); },
+
+  loginAdmin(id, pass) {
+    if (id === this.ADMIN.id && pass === this.ADMIN.password) {
+      const s = { role: 'admin', name: 'Admin Manager' };
+      this.session = s; localStorage.setItem('lb_sess', JSON.stringify(s));
+      return true;
+    }
+    return false;
+  },
+
+  loginDelivery(id, pass) {
+    const partners = this.getPartners();
+    const p = partners.find(x => x.id === id && x.password === pass);
+    if (p) {
+      this.session = { role: 'delivery', ...p };
+      localStorage.setItem('lb_sess', JSON.stringify(this.session));
+      return true;
+    }
+    return false;
+  },
+
+  loginCustomer(name, phone, email) {
+    const s = { role: 'customer', name, phone, email };
+    this.session = s; localStorage.setItem('lb_sess', JSON.stringify(s));
+    return true;
+  },
+
+  logout() { this.session = null; localStorage.removeItem('lb_sess'); },
+  role() { return this.session ? this.session.role : 'guest'; }
+};
+
+AUTH.init();
+
+// ===== ROUTER =====
+function go(hash) { window.location.hash = hash; }
+
+function render() {
+  const hash = window.location.hash || '#welcome';
+  const view = document.getElementById('view');
+
+  if (!hash || hash === '#' || hash === '#welcome' || hash === '#/') {
+    return showWelcome(view);
+  }
+  if (hash === '#login-customer') return showCustomerLogin(view);
+  if (hash === '#login-delivery') return showDeliveryLogin(view);
+  if (hash === '#login-admin')    return showAdminLogin(view);
+  if (hash === '#admin') {
+    if (AUTH.role() !== 'admin') return go('#login-admin');
+    return showAdmin(view);
+  }
+  if (hash === '#delivery') {
+    if (AUTH.role() !== 'delivery') return go('#login-delivery');
+    return showDelivery(view);
+  }
+  showWelcome(view);
+}
+
+window.addEventListener('hashchange', render);
+window.addEventListener('DOMContentLoaded', render);
+
+// ===== WELCOME SCREEN =====
+function showWelcome(el) {
+  el.innerHTML = `
+  <div style="min-height:100vh; background:white; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px 20px;">
+    <!-- 3-Dot Menu -->
+    <div onclick="toggleMenu(event)" style="position:absolute;top:20px;right:20px;cursor:pointer;padding:10px;background:rgba(0,0,0,0.05);border-radius:50%;z-index:100;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+    </div>
+    <div id="role-menu" style="display:none;position:absolute;top:65px;right:16px;background:white;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,0.15);overflow:hidden;width:210px;z-index:200;border:1px solid #f0f0f0;">
+      <div onclick="go('#login-customer')" style="padding:16px 20px;cursor:pointer;font-weight:700;color:#111;border-bottom:1px solid #f5f5f5;font-size:0.95rem;">👤 Login as Customer</div>
+      <div onclick="go('#login-delivery')" style="padding:16px 20px;cursor:pointer;font-weight:700;color:#111;border-bottom:1px solid #f5f5f5;font-size:0.95rem;">🛵 Login as Delivery Partner</div>
+      <div onclick="go('#login-admin')"    style="padding:16px 20px;cursor:pointer;font-weight:700;color:#111;font-size:0.95rem;">🔐 Login as Admin</div>
+    </div>
+
+    <div style="width:88px;height:88px;background:linear-gradient(135deg,#FF4500,#FF8C00);border-radius:24px;display:flex;align-items:center;justify-content:center;margin-bottom:28px;box-shadow:0 12px 30px rgba(255,69,0,0.3);">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    </div>
+    <h1 style="font-size:3rem;font-weight:900;color:#111;letter-spacing:-1px;margin-bottom:10px;">LocalBite</h1>
+    <p style="color:#6b7280;font-size:1.05rem;text-align:center;line-height:1.6;margin-bottom:40px;">Your favorite local meals,<br>delivered to your door.</p>
+    <button onclick="go('#login-customer')" style="background:linear-gradient(135deg,#FF4500,#FF8C00);color:white;border:none;padding:16px 48px;border-radius:16px;font-weight:800;font-size:1.1rem;box-shadow:0 8px 20px rgba(255,69,0,0.3);">Order Now</button>
+  </div>`;
+
+  document.addEventListener('click', function closeMenu(e) {
+    const menu = document.getElementById('role-menu');
+    if (menu && !e.target.closest('#role-menu') && !e.target.closest('[onclick*="toggleMenu"]')) {
+      menu.style.display = 'none';
+    }
+  });
+}
+
+window.toggleMenu = function(e) {
+  e.stopPropagation();
+  const m = document.getElementById('role-menu');
+  if (m) m.style.display = m.style.display === 'none' ? 'block' : 'none';
+};
+
+// ===== CUSTOMER LOGIN =====
+function showCustomerLogin(el) {
+  el.innerHTML = `
+  <div style="min-height:100vh;background:#f8fafc;display:flex;align-items:center;justify-content:center;padding:20px;">
+    <div style="background:white;width:100%;max-width:400px;padding:32px;border-radius:24px;box-shadow:0 10px 40px rgba(0,0,0,0.08);">
+      <button onclick="go('#welcome')" style="background:none;border:none;color:#6b7280;margin-bottom:20px;display:flex;align-items:center;gap:8px;font-size:0.9rem;font-weight:600;">← Back</button>
+      <h2 style="font-size:1.8rem;font-weight:900;color:#111;margin-bottom:6px;">Customer Login</h2>
+      <p style="color:#6b7280;margin-bottom:28px;font-size:0.95rem;">Enter your details to continue</p>
+
+      <div style="display:flex;flex-direction:column;gap:16px;margin-bottom:24px;">
+        <div>
+          <label style="display:block;font-size:0.82rem;font-weight:700;color:#374151;margin-bottom:6px;">Full Name *</label>
+          <input id="c-name" type="text" placeholder="Enter your full name"
+            style="width:100%;padding:14px;border:2px solid #e5e7eb;border-radius:12px;font-size:1rem;font-family:inherit;outline:none;"
+            onfocus="this.style.borderColor='#FF4500'" onblur="this.style.borderColor='#e5e7eb'">
+        </div>
+        <div>
+          <label style="display:block;font-size:0.82rem;font-weight:700;color:#374151;margin-bottom:6px;">Mobile Number *</label>
+          <input id="c-phone" type="tel" placeholder="9876543210" maxlength="10"
+            style="width:100%;padding:14px;border:2px solid #e5e7eb;border-radius:12px;font-size:1rem;font-family:inherit;outline:none;"
+            onfocus="this.style.borderColor='#FF4500'" onblur="this.style.borderColor='#e5e7eb'">
+        </div>
+        <div>
+          <label style="display:block;font-size:0.82rem;font-weight:700;color:#374151;margin-bottom:6px;">Email Address *</label>
+          <input id="c-email" type="email" placeholder="name@example.com"
+            style="width:100%;padding:14px;border:2px solid #e5e7eb;border-radius:12px;font-size:1rem;font-family:inherit;outline:none;"
+            onfocus="this.style.borderColor='#FF4500'" onblur="this.style.borderColor='#e5e7eb'">
+        </div>
+      </div>
+
+      <button onclick="doCustomerLogin()" style="width:100%;padding:15px;background:linear-gradient(135deg,#FF4500,#FF8C00);color:white;border:none;border-radius:14px;font-size:1.05rem;font-weight:800;">Login & Start Ordering</button>
+
+      <div style="margin:20px 0;text-align:center;position:relative;">
+        <div style="position:absolute;top:50%;left:0;right:0;height:1px;background:#e5e7eb;"></div>
+        <span style="background:white;padding:0 12px;position:relative;font-size:0.82rem;color:#9ca3af;">OR</span>
+      </div>
+      <button onclick="alert('Google Login coming soon!')" style="width:100%;padding:13px;background:white;border:1px solid #e5e7eb;border-radius:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" width="18"> Continue with Google
+      </button>
+    </div>
+  </div>`;
+}
+
+function doCustomerLogin() {
+  const name  = document.getElementById('c-name').value.trim();
+  const phone = document.getElementById('c-phone').value.trim();
+  const email = document.getElementById('c-email').value.trim();
+  if (!name)  { alert('Please enter your Full Name.'); return; }
+  if (!phone || phone.length < 10) { alert('Please enter a valid 10-digit Mobile Number.'); return; }
+  if (!email || !email.includes('@')) { alert('Please enter a valid Email Address.'); return; }
+  AUTH.loginCustomer(name, phone, email);
+  alert('Welcome, ' + name + '! Login successful.');
+  go('#welcome');
+}
+
+// ===== DELIVERY LOGIN =====
+function showDeliveryLogin(el) {
+  el.innerHTML = `
+  <div style="min-height:100vh;background:#f0fdf4;display:flex;align-items:center;justify-content:center;padding:20px;">
+    <div style="background:white;width:100%;max-width:400px;padding:32px;border-radius:24px;box-shadow:0 10px 40px rgba(16,185,129,0.1);border:2px solid #d1fae5;">
+      <button onclick="go('#welcome')" style="background:none;border:none;color:#6b7280;margin-bottom:20px;display:flex;align-items:center;gap:8px;font-size:0.9rem;font-weight:600;">← Back</button>
+
+      <div style="width:52px;height:52px;background:#10b981;border-radius:14px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </div>
+      <h2 style="font-size:1.8rem;font-weight:900;color:#065f46;margin-bottom:6px;">Delivery Login</h2>
+      <p style="color:#6b7280;margin-bottom:28px;font-size:0.95rem;">Enter your ID and Password assigned by Admin</p>
+
+      <div style="display:flex;flex-direction:column;gap:16px;margin-bottom:24px;">
+        <div>
+          <label style="display:block;font-size:0.82rem;font-weight:700;color:#374151;margin-bottom:6px;">Partner ID *</label>
+          <input id="d-id" type="text" placeholder="e.g. DP001"
+            style="width:100%;padding:14px;border:2px solid #e5e7eb;border-radius:12px;font-size:1rem;font-family:inherit;outline:none;"
+            onfocus="this.style.borderColor='#10b981'" onblur="this.style.borderColor='#e5e7eb'">
+        </div>
+        <div>
+          <label style="display:block;font-size:0.82rem;font-weight:700;color:#374151;margin-bottom:6px;">Password *</label>
+          <input id="d-pass" type="password" placeholder="Enter password"
+            style="width:100%;padding:14px;border:2px solid #e5e7eb;border-radius:12px;font-size:1rem;font-family:inherit;outline:none;"
+            onfocus="this.style.borderColor='#10b981'" onblur="this.style.borderColor='#e5e7eb'">
+        </div>
+      </div>
+
+      <button onclick="doDeliveryLogin()" style="width:100%;padding:15px;background:#10b981;color:white;border:none;border-radius:14px;font-size:1.05rem;font-weight:800;">Sign In to Dashboard</button>
+    </div>
+  </div>`;
+}
+
+function doDeliveryLogin() {
+  const id   = document.getElementById('d-id').value.trim();
+  const pass = document.getElementById('d-pass').value.trim();
+  if (!id || !pass) { alert('Please enter both Partner ID and Password.'); return; }
+  if (AUTH.loginDelivery(id, pass)) {
+    go('#delivery');
+  } else {
+    alert('Invalid Partner ID or Password. Please check with your Admin.');
+  }
+}
+
+// ===== ADMIN LOGIN =====
+function showAdminLogin(el) {
+  el.innerHTML = `
+  <div style="min-height:100vh;background:#fef2f2;display:flex;align-items:center;justify-content:center;padding:20px;">
+    <div style="background:white;width:100%;max-width:400px;padding:32px;border-radius:24px;box-shadow:0 10px 40px rgba(239,68,68,0.1);border:2px solid #fee2e2;">
+      <button onclick="go('#welcome')" style="background:none;border:none;color:#6b7280;margin-bottom:20px;display:flex;align-items:center;gap:8px;font-size:0.9rem;font-weight:600;">← Back</button>
+
+      <div style="width:52px;height:52px;background:#ef4444;border-radius:14px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <h2 style="font-size:1.8rem;font-weight:900;color:#991b1b;margin-bottom:6px;">Admin Login</h2>
+      <p style="color:#6b7280;margin-bottom:28px;font-size:0.95rem;">Secure access for authorized personnel</p>
+
+      <div style="display:flex;flex-direction:column;gap:16px;margin-bottom:24px;">
+        <div>
+          <label style="display:block;font-size:0.82rem;font-weight:700;color:#374151;margin-bottom:6px;">Admin ID *</label>
+          <input id="a-id" type="text" placeholder="admin"
+            style="width:100%;padding:14px;border:2px solid #e5e7eb;border-radius:12px;font-size:1rem;font-family:inherit;outline:none;"
+            onfocus="this.style.borderColor='#ef4444'" onblur="this.style.borderColor='#e5e7eb'">
+        </div>
+        <div>
+          <label style="display:block;font-size:0.82rem;font-weight:700;color:#374151;margin-bottom:6px;">Password *</label>
+          <input id="a-pass" type="password" placeholder="Enter password"
+            style="width:100%;padding:14px;border:2px solid #e5e7eb;border-radius:12px;font-size:1rem;font-family:inherit;outline:none;"
+            onfocus="this.style.borderColor='#ef4444'" onblur="this.style.borderColor='#e5e7eb'">
+        </div>
+      </div>
+
+      <button onclick="doAdminLogin()" style="width:100%;padding:15px;background:#ef4444;color:white;border:none;border-radius:14px;font-size:1.05rem;font-weight:800;">Enter Admin Portal</button>
+    </div>
+  </div>`;
+}
+
+function doAdminLogin() {
+  const id   = document.getElementById('a-id').value.trim();
+  const pass = document.getElementById('a-pass').value.trim();
+  if (!id || !pass) { alert('Please enter both Admin ID and Password.'); return; }
+  if (AUTH.loginAdmin(id, pass)) {
+    go('#admin');
+  } else {
+    alert('Invalid Admin credentials.');
+  }
+}
+
+// ===== ADMIN PORTAL =====
+function showAdmin(el) {
+  const partners = AUTH.getPartners();
+  const rows = partners.map(p => `
+    <div style="background:white;border:1px solid #e5e7eb;border-radius:14px;padding:14px;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-weight:800;color:#111;font-size:1rem;">${p.name} <span style="font-size:0.78rem;color:#6b7280;font-weight:500;">(${p.id})</span></div>
+        <div style="color:#6b7280;font-size:0.8rem;margin-top:2px;">${p.phone} • ${p.location}</div>
+        <div style="background:#fef3c7;color:#92400e;display:inline-block;padding:2px 8px;border-radius:8px;font-size:0.72rem;font-weight:700;margin-top:4px;">🔑 Password: ${p.password}</div>
+        <div style="color:#374151;font-size:0.75rem;margin-top:4px;">₹${p.earnings || 0} earned • ${p.orders || 0} orders</div>
+      </div>
+      <span style="background:${p.status==='Available'?'#d1fae5':'#fef3c7'};color:${p.status==='Available'?'#065f46':'#92400e'};padding:5px 12px;border-radius:20px;font-weight:700;font-size:0.78rem;">${p.status}</span>
+    </div>
+  `).join('');
+
+  el.innerHTML = `
+  <div style="min-height:100vh;background:#f8fafc;">
+    <header style="background:white;padding:20px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10;">
+      <div>
+        <div style="font-weight:900;font-size:1.3rem;color:#111;">Admin Portal</div>
+        <div style="color:#6b7280;font-size:0.82rem;">Welcome, Admin Manager</div>
+      </div>
+      <button onclick="doLogout()" style="background:none;border:none;color:#ef4444;font-weight:700;font-size:0.9rem;">Log Out</button>
+    </header>
+
+    <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:8px;">
+      <div style="background:linear-gradient(135deg,#FF4500,#FF8C00);color:white;padding:18px;border-radius:16px;">
+        <div style="font-size:0.78rem;font-weight:700;opacity:0.85;">Today's Orders</div>
+        <div style="font-size:2rem;font-weight:900;margin-top:4px;">24</div>
+      </div>
+      <div style="background:#10b981;color:white;padding:18px;border-radius:16px;">
+        <div style="font-size:0.78rem;font-weight:700;opacity:0.85;">Revenue</div>
+        <div style="font-size:1.6rem;font-weight:900;margin-top:4px;">₹4,250</div>
+      </div>
+    </div>
+
+    <div style="padding:0 20px 20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="font-size:1.1rem;font-weight:800;color:#111;">Delivery Partners (${partners.length})</h3>
+        <button onclick="addPartner()" style="background:linear-gradient(135deg,#FF4500,#FF8C00);color:white;border:none;padding:8px 14px;border-radius:10px;font-weight:700;font-size:0.82rem;">+ Add</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">${rows}</div>
+    </div>
+  </div>`;
+}
+
+function addPartner() {
+  const name = prompt('Partner Name:');
+  if (!name) return;
+  const phone = prompt('Phone Number:');
+  if (!phone) return;
+  const id = 'DP' + (100 + Math.floor(Math.random()*900));
+  const pass = Math.random().toString(36).slice(-6);
+  const partners = AUTH.getPartners();
+  partners.push({ id, name, phone, password: pass, status: 'Available', location: 'Krishnankoil', earnings: 0, orders: 0 });
+  AUTH.savePartners(partners);
+  alert(`Partner Added!\nID: ${id}\nPassword: ${pass}`);
+  go('#admin');
+}
+
+// ===== DELIVERY PORTAL =====
+function showDelivery(el) {
+  const u = AUTH.session;
+  el.innerHTML = `
+  <div style="min-height:100vh;background:#f0fdf4;">
+    <header style="background:white;padding:18px 20px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10;">
+      <div>
+        <div style="font-weight:900;font-size:1.15rem;color:#065f46;">Delivery Dashboard</div>
+        <div style="color:#6b7280;font-size:0.82rem;">Welcome, ${u.name}</div>
+      </div>
+      <button onclick="doLogout()" style="background:none;border:none;color:#ef4444;font-weight:700;font-size:0.9rem;">Log Out</button>
+    </header>
+
+    <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:8px;">
+      <div style="background:#f0fdf4;border:1px solid #d1fae5;padding:16px;border-radius:14px;">
+        <div style="font-size:0.72rem;font-weight:700;color:#065f46;text-transform:uppercase;">Today's Earnings</div>
+        <div style="font-size:1.5rem;font-weight:900;color:#111;margin-top:4px;">₹${u.earnings || 0}</div>
+      </div>
+      <div style="background:#eff6ff;border:1px solid #dbeafe;padding:16px;border-radius:14px;">
+        <div style="font-size:0.72rem;font-weight:700;color:#1e40af;text-transform:uppercase;">Orders Done</div>
+        <div style="font-size:1.5rem;font-weight:900;color:#111;margin-top:4px;">${u.orders || 0}</div>
+      </div>
+    </div>
+
+    <div style="padding:0 20px 20px;">
+      <div style="background:white;border:2px dashed #fb923c;border-radius:16px;padding:16px;margin-bottom:16px;">
+        <div style="font-weight:800;color:#9a3412;margin-bottom:4px;">🔔 New Delivery Request!</div>
+        <div style="font-size:0.85rem;color:#ea580c;margin-bottom:12px;">Order #2055 • 2.5km away • ₹45</div>
+        <div style="display:flex;gap:10px;">
+          <button onclick="alert('Order Accepted! You earned ₹45.')" style="flex:1;background:#10b981;color:white;border:none;padding:10px;border-radius:10px;font-weight:700;">✓ Accept</button>
+          <button onclick="alert('Order Rejected.')" style="flex:1;background:#ef4444;color:white;border:none;padding:10px;border-radius:10px;font-weight:700;">✗ Reject</button>
+        </div>
+      </div>
+
+      <div style="background:white;border-radius:16px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
+        <div style="font-weight:800;color:#111;margin-bottom:4px;">Current Assignment</div>
+        <div style="color:#6b7280;font-size:0.85rem;margin-bottom:14px;">Order #1042 — John Doe</div>
+        <div style="display:flex;gap:10px;margin-bottom:14px;">
+          <div style="flex:1;background:#eff6ff;padding:10px;border-radius:10px;text-align:center;">
+            <div style="font-size:0.7rem;color:#3b82f6;font-weight:700;">PICK UP</div>
+            <div style="font-weight:700;font-size:0.85rem;color:#1e3a5f;margin-top:2px;">Kaara Saaram, KK</div>
+          </div>
+          <div style="display:flex;align-items:center;color:#6b7280;">→</div>
+          <div style="flex:1;background:#f0fdf4;padding:10px;border-radius:10px;text-align:center;">
+            <div style="font-size:0.7rem;color:#10b981;font-weight:700;">DROP OFF</div>
+            <div style="font-weight:700;font-size:0.85rem;color:#065f46;margin-top:2px;">John Doe, Main St</div>
+          </div>
+        </div>
+        <button onclick="alert('Order marked as delivered! +₹40 added to earnings.')" style="width:100%;background:#10b981;color:white;border:none;padding:13px;border-radius:12px;font-weight:800;">Mark as Delivered ✓</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function doLogout() { AUTH.logout(); go('#welcome'); }
+</script>
+</body>
+</html>
